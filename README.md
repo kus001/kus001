@@ -9,3 +9,5 @@ CSS          10m 0s       ██░░░░░░░░░░░░░░░░
 Projects:
 map          3h 8m 38s    █████████████████████████  100.00%
 ```
+
+![Hacktime stats](https://github-readme-stats.hackclub.dev/api/wakatime?username=54188&api_domain=hackatime.hackclub.com&theme=dark&custom_title=Hackatime+Stats&layout=compact&cache_seconds=0&langs_count=8)
