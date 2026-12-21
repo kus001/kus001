@@ -92,7 +92,7 @@ function render(data) {
   const end = fromKey(today);
 
   const WEEKS = 53, C = 11, G = 3, S = C + G;
-  const L = 24, PADX = 22, TOP = 62, W = PADX * 2 + L + WEEKS * S - G, H = TOP + 7 * S - G + 44;
+  const L = 24, PADX = 22, TOP = 84, W = PADX * 2 + L + WEEKS * S - G, H = TOP + 7 * S - G + 46;
   const dow = (end.getUTCDay() + 6) % 7; // Monday = 0
   const start = addDays(end, -(dow + (WEEKS - 1) * 7));
 
@@ -129,10 +129,15 @@ function render(data) {
   const dayLabels = [["Mon", 0], ["Wed", 2], ["Fri", 4]].map(([t, r]) => `<text x="${PADX}" y="${TOP + r * S + 9}" class="m">${t}</text>`).join("");
 
   const stats = data
-    ? [`${fmtH(year)} this year`, streak ? `${streak} day${streak > 1 ? "s" : ""} in a row` : "", best ? `best day ${fmtH(best)}` : ""].filter(Boolean).join("   ·   ")
+    ? [`${fmtH(year)} focused this year`, streak ? `${streak}-day streak` : "", best ? `best day ${fmtH(best)}` : ""].filter(Boolean).join("   ·   ")
     : "Turn on GitHub sync in the timer's settings";
-  const ly = TOP + 7 * S - G + 26;
-  let legend = "", lx = W - PADX - 5 * S + G - 32;
+  const ly = TOP + 7 * S - G + 28;
+  let legend = "", lx = W - PADX - 5 * S + G - 26;
+  // logo: the shape picked in the timer (outline + filled half), else the default circle
+  const okPath = (d) => typeof d === "string" && d.length < 400 && /^[MmLlHhVvAaZzCcQqSsTt0-9 .,-]+$/.test(d);
+  const logo = th.logo && okPath(th.logo.o) && okPath(th.logo.h) ? th.logo : { o: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", h: "M12 3a9 9 0 0 1 0 18z" };
+  const upd = data?.updated ? new Date(data.updated) : null;
+  const updText = upd ? `updated ${MONTHS[upd.getUTCMonth()]} ${upd.getUTCDate()}` : "";
   for (let i = 0; i < 5; i++) legend += `<rect x="${lx + i * S}" y="${ly - 9}" width="${C}" height="${C}" rx="2.5" fill="${fill[i]}"${i ? ` fill-opacity="${op[i]}"` : ""}/>`;
 
   const live = th.live ? liveLayer(th.live, W, H) : null;
@@ -147,8 +152,11 @@ function render(data) {
 <style>
   svg { --e: ${text}; }
   text { font-family: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: ${text}; }
-  .t { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-  .s { font-size: 12px; opacity: .62; }
+  .t { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+  .d { font-size: 12px; opacity: .55; }
+  .s { font-size: 12px; opacity: .7; }
+  .b { font-size: 10.5px; opacity: .5; letter-spacing: .01em; }
+  .u { font-size: 9.5px; opacity: .28; }
   .m { font-size: 10px; opacity: .45; }
   .e { fill-opacity: .07; }
   .cells g { animation: in .5s ease-out both; }
@@ -163,14 +171,16 @@ function render(data) {
 </defs>
 ${bgLayers}
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="13.5" fill="none" stroke="${text}" stroke-opacity=".08"/>
-<text x="${PADX}" y="31" class="t">Focus</text>
-<text x="${W - PADX}" y="31" class="s" text-anchor="end">${stats}</text>
+<g transform="translate(${PADX} 17) scale(.8333)"><path d="${logo.o}" fill="none" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/><path d="${logo.h}" fill="${accent}"/></g>
+<text x="${PADX + 28}" y="34" class="t">Focus time</text>
+<text x="${PADX}" y="55" class="d">Hours I spend in timed deep-work sessions, tracked with my own focus timer app</text>
+<text x="${W - PADX}" y="34" class="s" text-anchor="end">${stats}</text>
 ${months}${dayLabels}
 <g class="cells">${cells.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}</g>
-<text x="${PADX + L}" y="${ly}" class="m">${data?.updated ? "Updated " + data.updated.slice(0, 10) : ""}</text>
-<text x="${lx - 6}" y="${ly}" class="m" text-anchor="end">Less</text>
+<text x="${PADX}" y="${ly}" class="b"><tspan font-weight="600">focus</tspan> · kus001.github.io/focus-timer<tspan class="u" dx="10">${updText}</tspan></text>
+<text x="${lx - 6}" y="${ly}" class="m" text-anchor="end">0m</text>
 ${legend.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}
-<text x="${lx + 5 * S + 3}" y="${ly}" class="m">More</text>
+<text x="${lx + 5 * S + 3}" y="${ly}" class="m">3h+</text>
 </svg>
 `;
 }
