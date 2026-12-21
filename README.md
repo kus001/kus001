@@ -11,4 +11,4 @@ humanbenchmark   57m 37s      ██████░░░░░░░░░░�
 
 ## Focus
 
-<a href="https://kus001.github.io/focus-timer/"><img src="https://raw.githubusercontent.com/kus001/kus001/main/focus-heatmap.svg?v=94421118" alt="Focus heatmap from my focus timer" width="100%"></a>
+<a href="https://kus001.github.io/focus-timer/"><img src="https://raw.githubusercontent.com/kus001/kus001/main/focus-heatmap.svg?v=f45cdf2f" alt="Focus heatmap from my focus timer" width="100%"></a>
