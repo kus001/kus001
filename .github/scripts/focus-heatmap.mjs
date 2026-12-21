@@ -153,7 +153,7 @@ function render(data) {
   svg { --e: ${text}; }
   text { font-family: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: ${text}; }
   .t { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
-  .d { font-size: 12px; opacity: .55; }
+  .d { font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: .4; }
   .s { font-size: 12px; opacity: .7; }
   .b { font-size: 10px; opacity: .38; letter-spacing: .01em; }
   .u { opacity: .6; }
@@ -172,7 +172,7 @@ function render(data) {
 ${bgLayers}
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="13.5" fill="none" stroke="${text}" stroke-opacity=".08"/>
 <g transform="translate(${PADX} 17) scale(.8333)"><path d="${logo.o}" fill="none" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/><path d="${logo.h}" fill="${accent}"/></g>
-<text x="${PADX + 26}" y="33" class="t">Focus time</text>
+<text x="${PADX + 26}" y="33" class="t">Focus time<tspan class="d" dx="8">deep work sessions</tspan></text>
 <text x="${W - PADX}" y="33" class="s" text-anchor="end">${stats}</text>
 ${months}
 <g class="cells">${cells.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}</g>
