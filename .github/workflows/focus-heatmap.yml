@@ -31,9 +31,12 @@ jobs:
       - name: Commit if it changed
         run: |
           git diff --quiet -- focus-heatmap.svg && git ls-files --error-unmatch focus-heatmap.svg >/dev/null 2>&1 && { echo "No change"; exit 0; }
+          # new link for every new image, so browsers and GitHub's cache show it right away
+          v=$(git hash-object focus-heatmap.svg | cut -c1-8)
+          sed -i -E "s#focus-heatmap\.svg(\?v=[0-9a-f]+)?\"#focus-heatmap.svg?v=$v\"#" README.md templates/README.md.tpl
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add focus-heatmap.svg
+          git add focus-heatmap.svg README.md templates/README.md.tpl
           git commit -m "Update focus heatmap"
           for i in 1 2 3; do git pull --rebase --quiet && git push && exit 0; sleep 5; done
           exit 1
