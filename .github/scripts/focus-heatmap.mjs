@@ -53,6 +53,34 @@ const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtH = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) + "m" : ""}` : `${m}m`);
 
+// Live gradients: the same five blobs, spots and drift paths as the app (LIVE_SPOTS / BLOB_KF in app.js),
+// scaled to the card and played back and forth slowly.
+const SPOTS = [[18, 22, 78], [82, 18, 70], [70, 80, 84], [22, 84, 66], [50, 50, 58]];
+const KF = [
+  [26, [0, 0, 1, 1], [14, 9, 1.2, .9], [22, -6, .9, 1.15]],
+  [31, [0, 0, 1, 1], [-18, 12, .85, 1.1], [-8, 24, 1.2, 1.2]],
+  [23, [0, 0, 1.1, 1.1], [-12, -16, .9, 1.2], [10, -20, 1.25, .95]],
+  [35, [0, 0, .95, .95], [20, -10, 1.15, .9], [6, -22, 1.05, 1.05]],
+  [19, [0, 0, 1, 1], [10, 14, 1.3, 1], [-14, 6, .8, 1.1]],
+];
+function liveLayer(live, W, H) {
+  const blobs = (live.blobs || []).slice(0, 5).map((c) => col(c, null));
+  if (blobs.length < 5 || blobs.includes(null)) return null;
+  const speed = Math.min(3, Math.max(0.25, Number(live.speed) || 1));
+  const u = W / 100; // "vmax" on the card
+  let defs = "", css = "", shapes = "";
+  blobs.forEach((c, i) => {
+    const [px, py, ps] = SPOTS[i], [dur, a, b, e] = KF[i];
+    const r = (ps / 2) * u * 0.62;
+    defs += `<radialGradient id="lb${i}"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset=".55" stop-color="${c}" stop-opacity=".45"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+    const tf = (k) => `transform: translate(${(k[0] * u * 0.6).toFixed(1)}px, ${(k[1] * u * 0.35).toFixed(1)}px) scale(${k[2]}, ${k[3]});`;
+    css += `.lb${i} { animation: lb${i} ${(dur / speed).toFixed(1)}s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  @keyframes lb${i} { 0% { ${tf(a)} } 50% { ${tf(b)} } 100% { ${tf(e)} } }\n  `;
+    shapes += `<ellipse class="lb${i}" cx="${(px / 100 * W).toFixed(1)}" cy="${(py / 100 * H).toFixed(1)}" rx="${r.toFixed(1)}" ry="${(r * 0.62).toFixed(1)}" fill="url(#lb${i})"/>`;
+  });
+  return { defs, css, shapes, base: col(live.base, "#000000") };
+}
+
 function render(data) {
   const th = data?.theme || {};
   const bg1 = col(th.bg1, DEF.bg1), bg2 = col(th.bg2, DEF.bg2), accent = col(th.accent, DEF.accent), text = col(th.text, DEF.text);
@@ -107,6 +135,14 @@ function render(data) {
   let legend = "", lx = W - PADX - 5 * S + G - 32;
   for (let i = 0; i < 5; i++) legend += `<rect x="${lx + i * S}" y="${ly - 9}" width="${C}" height="${C}" rx="2.5" fill="${fill[i]}"${i ? ` fill-opacity="${op[i]}"` : ""}/>`;
 
+  const live = th.live ? liveLayer(th.live, W, H) : null;
+  // keep the grid readable over bright blobs: a scrim in the theme's base color (stronger when the app dims more)
+  const scrim = live ? Math.min(0.7, 0.38 + (Number(th.live.dim) || 0) / 200) : 0;
+  const bgLayers = live
+    ? `<g clip-path="url(#card)"><rect width="${W}" height="${H}" fill="${live.base}"/>${live.shapes}<rect width="${W}" height="${H}" fill="${live.base}" fill-opacity="${scrim.toFixed(2)}"/></g>`
+    : `<rect width="${W}" height="${H}" rx="14" fill="url(#bg)"/>
+<rect width="${W}" height="${H}" rx="14" fill="url(#glow)"/>`;
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Focus heatmap: ${stats}">
 <style>
   svg { --e: ${text}; }
@@ -117,13 +153,15 @@ function render(data) {
   .e { fill-opacity: .07; }
   .cells g { animation: in .5s ease-out both; }
   @keyframes in { from { opacity: 0; } to { opacity: 1; } }
+  ${live ? live.css : ""}
 </style>
 <defs>
+  <clipPath id="card"><rect width="${W}" height="${H}" rx="14"/></clipPath>
+  ${live ? live.defs : ""}
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></linearGradient>
   <radialGradient id="glow" cx=".12" cy="0" r=".9"><stop offset="0" stop-color="${accent}" stop-opacity=".13"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient>
 </defs>
-<rect width="${W}" height="${H}" rx="14" fill="url(#bg)"/>
-<rect width="${W}" height="${H}" rx="14" fill="url(#glow)"/>
+${bgLayers}
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="13.5" fill="none" stroke="${text}" stroke-opacity=".08"/>
 <text x="${PADX}" y="31" class="t">Focus</text>
 <text x="${W - PADX}" y="31" class="s" text-anchor="end">${stats}</text>
