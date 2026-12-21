@@ -1,4 +1,4 @@
-Hi, I'm Kush. I build things. More on my [portfolio](https://github.com/kus001/Portfolio-Site).
+Hi, I'm [Kush](https://github.com/kus001/Portfolio-Site). I like to build things!
 
 <a href="https://kus001.github.io/focus-timer/"><img src="https://raw.githubusercontent.com/kus001/kus001/main/focus-heatmap.svg?v=f45cdf2f" alt="Focus heatmap from my focus timer" width="100%"></a>
 
