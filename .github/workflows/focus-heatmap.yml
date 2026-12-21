@@ -1,0 +1,39 @@
+name: Update Focus Heatmap
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */2 * * *" # every 2 hours
+
+permissions:
+  contents: write
+
+concurrency:
+  group: focus-heatmap
+  cancel-in-progress: false
+
+jobs:
+  heatmap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Draw heatmap from the focus timer's gist
+        env:
+          GH_USER: ${{ github.repository_owner }}
+          GIST_ID: ${{ vars.FOCUS_GIST_ID }}
+        run: node .github/scripts/focus-heatmap.mjs
+
+      - name: Commit if it changed
+        run: |
+          git diff --quiet -- focus-heatmap.svg && git ls-files --error-unmatch focus-heatmap.svg >/dev/null 2>&1 && { echo "No change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add focus-heatmap.svg
+          git commit -m "Update focus heatmap"
+          for i in 1 2 3; do git pull --rebase --quiet && git push && exit 0; sleep 5; done
+          exit 1
