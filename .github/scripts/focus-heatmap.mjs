@@ -176,7 +176,7 @@ ${bgLayers}
 <text x="${W - PADX}" y="33" class="s" text-anchor="end">${stats}</text>
 ${months}
 <g class="cells">${cells.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}</g>
-<text x="${PADX}" y="${ly}" class="b">kus001.github.io/focus-timer<tspan class="u" dx="8">${updText}</tspan></text>
+<text x="${PADX}" y="${ly}" class="b">kus001.github.io/focus-timer</text>
 <text x="${lx - 6}" y="${ly}" class="m" text-anchor="end">0m</text>
 ${legend.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}
 <text x="${lx + 5 * S + 3}" y="${ly}" class="m">3h+</text>
