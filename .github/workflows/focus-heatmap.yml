@@ -3,7 +3,7 @@ name: Update Focus Heatmap
 on:
   workflow_dispatch:
   schedule:
-    - cron: "23 */2 * * *" # every 2 hours
+    - cron: "7,37 * * * *" # every 30 minutes; GitHub delays or skips many of these, so ask often
 
 permissions:
   contents: write
