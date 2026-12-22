@@ -1,4 +1,4 @@
-Hi, I'm [Kush](https://kush-suthar.vercel.app/). I like to build things!
+Hi, I'm [Kush](https://github.com/kus001/Portfolio-Site). I like to build things!
 
 <a href="https://kus001.github.io/focus-timer/"><img src="https://raw.githubusercontent.com/kus001/kus001/main/focus-heatmap.svg?v=f45cdf2f" alt="Focus heatmap from my focus timer" width="100%"></a>
 
@@ -8,9 +8,9 @@ Hi, I'm [Kush](https://kush-suthar.vercel.app/). I like to build things!
 
 ```text
 Languages:
-Java             4h 39m 2s    █████████████████████████  100.00%
+Java             2h 53m 30s   █████████████████████████  100.00%
 
 Projects:
-monopoly-lite    3h 39m 25s   ████████████████████░░░░░  79.20%
-humanbenchmark   57m 37s      ██████░░░░░░░░░░░░░░░░░░░  20.80%
+monopoly-lite    2h 0m 20s    ██████████████████░░░░░░░  70.17%
+humanbenchmark   51m 10s      ████████░░░░░░░░░░░░░░░░░  29.83%
 ```
