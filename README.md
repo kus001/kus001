@@ -8,9 +8,9 @@ Hi, I'm [Kush](https://github.com/kus001/Portfolio-Site). I like to build things
 
 ```text
 Languages:
-Java             2h 53m 30s   █████████████████████████  100.00%
+Java             2h 35m 27s   █████████████████████████  100.00%
 
 Projects:
-monopoly-lite    2h 0m 20s    ██████████████████░░░░░░░  70.17%
-humanbenchmark   51m 10s      ████████░░░░░░░░░░░░░░░░░  29.83%
+monopoly-lite    2h 0m 20s    ████████████████████░░░░░  78.42%
+humanbenchmark   33m 7s       ██████░░░░░░░░░░░░░░░░░░░  21.58%
 ```
