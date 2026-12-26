@@ -8,8 +8,6 @@ Hi, I'm [Kush](https://github.com/kus001/Portfolio-Site). I like to build things
 
 ```text
 Languages:
-Java            16m 30s   █████████████████████████  100.00%
 
 Projects:
-monopoly-lite   16m 30s   █████████████████████████  100.00%
 ```
