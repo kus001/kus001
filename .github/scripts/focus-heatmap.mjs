@@ -93,37 +93,39 @@ const hours = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s /
 // rough width of a 12px label, to lay names out in a row
 const wide = (t) => [...t].reduce((a, c) => a + (/[iljtfrI.,'| -]/.test(c) ? 4.2 : /[mwMW]/.test(c) ? 10 : /[A-Z]/.test(c) ? 8.2 : 6.9), 0);
 
-// Languages and projects, drawn below the heatmap. Returns { svg, h }.
+// Languages and projects, drawn below the heatmap. Returns { svg, bottom } (the last text line).
 function codingLayer(c, top, W, PADX, accent) {
-  if (!c?.langs?.length) return { svg: "", h: 0 };
-  const R = W - PADX, IN = R - PADX, line = (y) => `<path d="M${PADX} ${y}H${R}" class="l"/>`;
-  const head = (y, title, note, right) => `<text x="${PADX}" y="${y}" class="h">${title}<tspan class="d" dx="8">${note}</tspan></text><text x="${R}" y="${y}" class="s" text-anchor="end">${right}</text>`;
-  const item = (x, y, name, time) => `<text x="${x.toFixed(1)}" y="${y}" class="n">${esc(name)}<tspan class="v" dx="6">${time}</tspan></text>`;
-  let y = top, svg = line(y);
-
-  y += 28;
-  svg += head(y, "Languages", "what I code in, all time", `${hours(c.total)} coded`);
-  y += 14;
-  const sum = c.langs.reduce((a, x) => a + x[1], 0), GAP = 3, room = IN - GAP * (c.langs.length - 1);
-  const shade = [1, 0.74, 0.55, 0.42, 0.32, 0.22];
-  let x = PADX;
-  c.langs.forEach(([, s], i) => { const w = Math.max(3, (s / sum) * room); svg += `<rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="9" rx="3" fill="${accent}" fill-opacity="${shade[i]}"/>`; x += w + GAP; });
-  y += 30;
-  x = PADX;
-  c.langs.forEach(([n, s], i) => { svg += `<circle cx="${(x + 4).toFixed(1)}" cy="${y - 4}" r="4" fill="${accent}" fill-opacity="${shade[i]}"/>` + item(x + 14, y, n, hours(s)); x += 14 + wide(n) + 6 + wide(hours(s)) + 20; });
+  if (!c?.langs?.length) return { svg: "", bottom: top - 26 };
+  const R = W - PADX, GAP = 3, shade = [1, 0.74, 0.55, 0.42, 0.32, 0.22];
+  const sum = c.langs.reduce((a, x) => a + x[1], 0);
+  // Each name sits under its own part of the bar. If one doesn't fit there, the smallest languages move into "Other".
+  const named = c.langs.filter(([n]) => n !== "Other");
+  let parts = [];
+  for (let n = named.length; n > 0; n--) {
+    const kept = named.slice(0, n), rest = sum - kept.reduce((a, x) => a + x[1], 0);
+    const all = rest >= 60 ? [...kept, ["Other", rest]] : kept, room = R - PADX - GAP * (all.length - 1);
+    parts = all.map(([name, s]) => ({ name, s, w: (s / sum) * room }));
+    if (parts.every((q) => Math.max(wide(q.name), wide(hours(q.s))) <= q.w)) break;
+  }
+  let svg = "", x = PADX;
+  parts.forEach((q, i) => {
+    svg += `<rect x="${x.toFixed(1)}" y="${top}" width="${q.w.toFixed(1)}" height="9" rx="3" fill="${accent}" fill-opacity="${shade[i]}"/><text x="${x.toFixed(1)}" y="${top + 27}" class="n">${esc(q.name)}</text><text x="${x.toFixed(1)}" y="${top + 45}" class="v">${hours(q.s)}</text>`;
+    x += q.w + GAP;
+  });
+  let y = top + 45;
 
   // no hours this week: the languages stand on their own
   if (c.projects?.length) {
-    y += 20; svg += line(y); y += 28;
-    svg += head(y, "Projects", "what I worked on, last 7 days", fmtS(c.week));
-    y += 23; x = PADX;
+    y += 34; x = PADX;
+    svg += `<text x="${x}" y="${y}" class="v">This week</text>`;
+    x += wide("This week") + 24;
     for (const [i, [name, s]] of c.projects.entries()) {
-      const n = name.length > 28 ? name.slice(0, 27).trimEnd() + "…" : name, w = wide(n) + 6 + wide(fmtS(s)), left = c.projects.length - i;
-      if (x + w > R - (left > 1 ? 60 : 0)) { svg += `<text x="${x.toFixed(1)}" y="${y}" class="v">+${left} more</text>`; break; }
-      svg += item(x, y, n, fmtS(s)); x += w + 24;
+      const n = name.length > 28 ? name.slice(0, 27).trimEnd() + "…" : name, w = wide(n) + 7 + wide(fmtS(s)), left = c.projects.length - i;
+      if (x + w > R - (left > 1 ? 76 : 0)) { svg += `<text x="${x.toFixed(1)}" y="${y}" class="v">+${left} more</text>`; break; }
+      svg += `<text x="${x.toFixed(1)}" y="${y}" class="n">${esc(n)}<tspan class="v" dx="7">${fmtS(s)}</tspan></text>`; x += w + 24;
     }
   }
-  return { svg, h: y + 20 - top };
+  return { svg, bottom: y };
 }
 
 function render(data, coding) {
@@ -137,25 +139,21 @@ function render(data, coding) {
   const end = fromKey(today);
 
   const WEEKS = 53, C = 11, G = 3, S = C + G;
-  const L = 0, PADX = 22, TOP = 66, W = PADX * 2 + L + WEEKS * S - G, HEAT = TOP + 7 * S - G + 46;
+  const PADX = 22, TOP = 66, W = PADX * 2 + WEEKS * S - G;
   const dow = (end.getUTCDay() + 6) % 7; // Monday = 0
   const start = addDays(end, -(dow + (WEEKS - 1) * 7));
 
   // totals
-  let year = 0, streak = 0, best = 0;
+  let year = 0;
   const y0 = today.slice(0, 4);
   for (const [d, m] of Object.entries(days)) if (d.startsWith(y0) && d <= today) year += m;
-  let d = end;
-  if (!(days[key(d)] > 0)) d = addDays(d, -1);
-  while (days[key(d)] > 0) { streak++; d = addDays(d, -1); }
-  for (let i = 0; i < WEEKS * 7; i++) best = Math.max(best, days[key(addDays(start, i))] || 0);
 
   const level = (m) => (!m ? 0 : m < 30 ? 1 : m < 90 ? 2 : m < 180 ? 3 : 4);
   const fill = ["var(--e)", accent, accent, accent, accent], op = [1, 0.32, 0.55, 0.8, 1];
 
   let cells = "", months = "", lastMonth = -1;
   for (let w = 0; w < WEEKS; w++) {
-    const x = PADX + L + w * S;
+    const x = PADX + w * S;
     const first = addDays(start, w * 7);
     const mo = first.getUTCMonth();
     if (mo !== lastMonth && w < WEEKS - 2) {
@@ -171,37 +169,19 @@ function render(data, coding) {
     }
     cells += `<g style="animation-delay:${(w * 14)}ms">${col}</g>`;
   }
-  const dayLabels = [["Mon", 0], ["Wed", 2], ["Fri", 4]].map(([t, r]) => `<text x="${PADX}" y="${TOP + r * S + 9}" class="m">${t}</text>`).join("");
-
-  const stats = data
-    ? `${fmtH(year)} this year`
-    : "Turn on GitHub sync in the timer's settings";
-  const ly = TOP + 7 * S - G + 28;
-  let legend = "", lx = W - PADX - 5 * S + G - 26;
-  // logo: the shape picked in the timer (outline + filled half), else the default circle
-  const okPath = (d) => typeof d === "string" && d.length < 400 && /^[MmLlHhVvAaZzCcQqSsTt0-9 .,-]+$/.test(d);
-  const logo = th.logo && okPath(th.logo.o) && okPath(th.logo.h) ? th.logo : { o: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", h: "M12 3a9 9 0 0 1 0 18z" };
-  const upd = data?.updated ? new Date(data.updated) : null;
-  const updText = upd ? `updated ${MONTHS[upd.getUTCMonth()]} ${upd.getUTCDate()}` : "";
-  for (let i = 0; i < 5; i++) legend += `<rect x="${lx + i * S}" y="${ly - 9}" width="${C}" height="${C}" rx="2.5" fill="${fill[i]}"${i ? ` fill-opacity="${op[i]}"` : ""}/>`;
-
-  const code = codingLayer(coding, HEAT, W, PADX, accent), H = HEAT + code.h;
+  const code = codingLayer(coding, TOP + 7 * S - G + 26, W, PADX, accent), H = code.bottom + 23;
+  const label = [data && `${fmtH(year)} focused this year`, coding && `${hours(coding.total)} coded, all time`, code.svg && "Languages: " + coding.langs.map(([n, s]) => `${n} ${hours(s)}`).join(", ")].filter(Boolean).join(". ");
   // Moving backgrounds get the same calm gradient as the still themes, in their own colors: the drifting blobs were too busy behind the numbers.
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Focus time: ${stats}${code.h ? `. Languages: ${esc(coding.langs.map(([n, s]) => `${n} ${hours(s)}`).join(", "))}` : ""}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
 ${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quot;", '"').replaceAll("&gt;", ">")}</metadata>` : ""}
 <style>
   svg { --e: ${text}; }
   text { font-family: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: ${text}; }
-  .t { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
-  .d { font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: .4; }
-  .s { font-size: 12px; opacity: .7; }
-  .b { font-size: 10px; opacity: .38; letter-spacing: .01em; }
-  .u { opacity: .6; }
+  .t { font-size: 14.5px; font-weight: 600; letter-spacing: -.02em; }
+  .d { font-size: 12px; font-weight: 400; letter-spacing: 0; fill-opacity: .55; }
   .m { font-size: 10px; opacity: .45; }
-  .h { font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
   .n { font-size: 12px; opacity: .9; }
   .v { font-size: 12px; fill-opacity: .55; }
-  .l { stroke: ${text}; stroke-opacity: .1; }
   .e { fill-opacity: .07; }
   .cells g { animation: in .5s ease-out both; }
   @keyframes in { from { opacity: 0; } to { opacity: 1; } }
@@ -213,15 +193,12 @@ ${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quo
 <rect width="${W}" height="${H}" rx="14" fill="url(#bg)"/>
 <rect width="${W}" height="${H}" rx="14" fill="url(#glow)"/>
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="13.5" fill="none" stroke="${text}" stroke-opacity=".08"/>
-<g transform="translate(${PADX} 17) scale(.8333)"><path d="${logo.o}" fill="none" stroke="${accent}" stroke-width="2.2" stroke-linejoin="round"/><path d="${logo.h}" fill="${accent}"/></g>
-<text x="${PADX + 26}" y="33" class="t">Focus time<tspan class="d" dx="8">deep work sessions</tspan></text>
-<text x="${W - PADX}" y="33" class="s" text-anchor="end">${stats}</text>
+${data
+    ? `<text x="${PADX}" y="33" class="t">${fmtH(year)}<tspan class="d" dx="7">focused this year</tspan></text>`
+    : `<text x="${PADX}" y="33" class="d">Turn on GitHub sync in the timer's settings</text>`}
+${coding ? `<text x="${W - PADX}" y="33" class="t" text-anchor="end">${hours(coding.total)}<tspan class="d" dx="7">coded, all time</tspan></text>` : ""}
 ${months}
 <g class="cells">${cells.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}</g>
-<text x="${PADX}" y="${ly}" class="b">kus001.github.io/focus-timer</text>
-<text x="${lx - 6}" y="${ly}" class="m" text-anchor="end">0m</text>
-${legend.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}
-<text x="${lx + 5 * S + 3}" y="${ly}" class="m">3h+</text>
 ${code.svg}
 </svg>
 `;
