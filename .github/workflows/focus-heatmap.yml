@@ -3,7 +3,10 @@ name: Update Focus Heatmap
 on:
   workflow_dispatch:
   schedule:
-    - cron: "7,22,37,52 * * * *" # every 15 minutes; GitHub skips most of these, so ask often
+    # every 45 minutes, which takes three lines: 0:07, 0:52, 1:37, 2:22, then again from 3:07
+    - cron: "7,52 */3 * * *"
+    - cron: "37 1-23/3 * * *"
+    - cron: "22 2-23/3 * * *"
 
 permissions:
   contents: write
