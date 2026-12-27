@@ -3,7 +3,7 @@ name: Update Focus Heatmap
 on:
   workflow_dispatch:
   schedule:
-    - cron: "37 * * * *" # every hour; GitHub delays or skips many of these, so ask often
+    - cron: "7,22,37,52 * * * *" # every 15 minutes; GitHub skips most of these, so ask often
 
 permissions:
   contents: write
@@ -25,6 +25,7 @@ jobs:
       - name: Draw heatmap and coding stats
         env:
           GH_USER: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ github.token }}
           GIST_ID: ${{ vars.FOCUS_GIST_ID }}
         run: node .github/scripts/focus-heatmap.mjs
 

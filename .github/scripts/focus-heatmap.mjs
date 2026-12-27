@@ -8,26 +8,52 @@ const USER = process.env.GH_USER || "kus001";
 const FILE = "focus-timer-heatmap.json";
 const OUT = process.env.OUT || "focus-heatmap.svg";
 const headers = { Accept: "application/vnd.github+json", "User-Agent": "focus-heatmap" };
-if (process.env.GITHUB_TOKEN) headers.Authorization = "Bearer " + process.env.GITHUB_TOKEN;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-async function load() {
-  if (process.env.DATA_FILE) return JSON.parse((await import("node:fs")).readFileSync(process.env.DATA_FILE, "utf8"));
-  let id = process.env.GIST_ID;
-  if (!id) {
-    for (let page = 1; page <= 5 && !id; page++) {
-      const r = await fetch(`https://api.github.com/users/${USER}/gists?per_page=100&page=${page}`, { headers });
-      if (!r.ok) throw new Error("gist list: " + r.status);
-      const list = await r.json();
-      id = list.find((g) => g.files && g.files[FILE])?.id;
-      if (list.length < 100) break;
+// GitHub allows few requests without a key, and every action on the same machine shares them, so those often end in a 403.
+// The action's own key has a limit of its own. If it's refused, try without it, then wait a bit and go again.
+async function github(path) {
+  const key = process.env.GITHUB_TOKEN, ways = key ? [{ ...headers, Authorization: "Bearer " + key }, headers] : [headers];
+  let last;
+  for (let i = 0; i < 3; i++) {
+    if (i) await sleep(4000 * i);
+    for (const h of ways) {
+      try {
+        const r = await fetch("https://api.github.com" + path, { headers: h, signal: AbortSignal.timeout(20000) });
+        if (r.ok) return await r.json();
+        last = new Error(`${path}: ${r.status}`);
+      } catch (e) { last = e; }
     }
   }
-  if (!id) return null;
-  const r = await fetch("https://api.github.com/gists/" + id, { headers });
-  if (!r.ok) throw new Error("gist: " + r.status);
-  const f = (await r.json()).files[FILE];
-  const text = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
-  return JSON.parse(text);
+  throw last;
+}
+
+let gistId = process.env.GIST_ID || "";
+async function load() {
+  if (process.env.DATA_FILE) return JSON.parse(readFileSync(process.env.DATA_FILE, "utf8"));
+  try {
+    for (let page = 1; page <= 5 && !gistId; page++) {
+      const list = await github(`/users/${USER}/gists?per_page=100&page=${page}`);
+      gistId = list.find((g) => g.files && g.files[FILE])?.id || "";
+      if (list.length < 100) break;
+    }
+    if (!gistId) return null;
+    const f = (await github("/gists/" + gistId)).files[FILE];
+    return JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content);
+  } catch (e) {
+    gistId ||= saved("gist") || "";
+    if (!gistId) throw e;
+    // the plain file has no request limit, but can be a few minutes old
+    console.log(`${e.message}, reading the plain file instead`);
+    const r = await fetch(`https://gist.githubusercontent.com/${USER}/${gistId}/raw/${FILE}`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error("plain file: " + r.status);
+    return r.json();
+  }
+}
+
+// notes the last picture carries along: the gist's id, and the coding hours
+function saved(id) {
+  try { return readFileSync(OUT, "utf8").match(new RegExp(`<metadata id="${id}">([\\s\\S]*?)</metadata>`))[1].replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&"); } catch { return null; }
 }
 
 // ---------- Hackatime ----------
@@ -60,7 +86,7 @@ async function loadCoding() {
 
 // Hackatime down: keep showing the numbers from the last picture
 function lastCoding() {
-  try { return JSON.parse(readFileSync(OUT, "utf8").match(/<metadata id="coding">([\s\S]*?)<\/metadata>/)[1].replaceAll("&lt;", "<").replaceAll("&amp;", "&")); } catch { return null; }
+  try { return JSON.parse(saved("coding")); } catch { return null; }
 }
 
 // ---------- colors ----------
@@ -173,7 +199,7 @@ function render(data, coding) {
   const label = [data && `${fmtH(year)} focused this year`, coding && `${hours(coding.total)} coded, all time`, code.svg && "Languages: " + coding.langs.map(([n, s]) => `${n} ${hours(s)}`).join(", ")].filter(Boolean).join(". ");
   // Moving backgrounds get the same calm gradient as the still themes, in their own colors: the drifting blobs were too busy behind the numbers.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
-${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quot;", '"').replaceAll("&gt;", ">")}</metadata>` : ""}
+${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quot;", '"').replaceAll("&gt;", ">")}</metadata>` : ""}${gistId ? `<metadata id="gist">${esc(gistId)}</metadata>` : ""}
 <style>
   svg { --e: ${text}; }
   text { font-family: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; fill: ${text}; }
@@ -207,4 +233,4 @@ ${code.svg}
 const data = await load().catch((e) => { console.error(e.message); process.exit(1); });
 const coding = await loadCoding().catch((e) => { console.error(e.message); return lastCoding(); });
 writeFileSync(OUT, render(data, coding));
-console.log(data ? `Wrote ${OUT} (${Object.keys(data.days || {}).length} days)` : `No gist yet, wrote placeholder ${OUT}`);
+console.log(data ? `Wrote ${OUT} (${Object.keys(data.days || {}).length} days, saved by the timer ${data.updated || "?"})` : `No gist yet, wrote placeholder ${OUT}`);
