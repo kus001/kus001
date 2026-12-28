@@ -1,7 +1,7 @@
 // Draws focus-heatmap.svg from the focus timer's gist (focus-timer-heatmap.json).
 // The app writes daily focus minutes and the current theme colors there; this
-// turns them into a year heatmap in those colors. Under it: coding hours from Hackatime
-// (languages of all time, projects of the last 7 days). No dependencies, Node 20+.
+// turns them into a year heatmap in those colors, together with the coding hours from Hackatime.
+// Under it: languages of all time and projects of the last 7 days. No dependencies, Node 20+.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const USER = process.env.GH_USER || "kus001";
@@ -61,27 +61,43 @@ const HACKATIME = process.env.HACKATIME_USER || "54188";
 const NOT_LANGUAGES = new Set(["Lapse", "Ignore List", "Other", "Unknown"]); // counted by Hackatime, but not languages ("Other" is added back below)
 const LANGS = 5;
 
-async function hackatime(query) {
-  const url = `https://hackatime.hackclub.com/api/v1/users/${HACKATIME}/stats?features=languages,projects${query}`;
+async function hackatime(path) {
+  const url = `https://hackatime.hackclub.com/api/v1/users/${HACKATIME}/${path}`;
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { headers: { "User-Agent": "focus-heatmap" }, signal: AbortSignal.timeout(20000) });
       if (!r.ok) throw new Error("hackatime: " + r.status);
-      return (await r.json()).data;
+      return await r.json();
     } catch (e) { if (i === 2) throw e; await new Promise((ok) => setTimeout(ok, 3000)); }
   }
 }
 
-async function loadCoding() {
+// Coding minutes for each day of the past year. off = minutes from UTC, so a day starts at midnight at home.
+async function codingDays(off) {
+  const now = Date.now(), { spans } = await hackatime(`heartbeats/spans?start_date=${key(new Date(now - 380 * 864e5))}&end_date=${key(new Date(now + 2 * 864e5))}`);
+  const secs = {};
+  for (const x of spans) {
+    // coding past midnight belongs to both days
+    for (let a = x.start_time + off * 60, end = a + x.duration; a < end;) {
+      const next = Math.min(end, (Math.floor(a / 86400) + 1) * 86400), k = key(new Date(a * 1000));
+      secs[k] = (secs[k] || 0) + next - a;
+      a = next;
+    }
+  }
+  return Object.fromEntries(Object.entries(secs).map(([k, v]) => [k, Math.floor(v / 60)]).filter((x) => x[1]).sort());
+}
+
+async function loadCoding(off) {
   if (process.env.CODING_FILE) return JSON.parse(readFileSync(process.env.CODING_FILE, "utf8"));
-  const [all, week] = await Promise.all([hackatime(""), hackatime("&start_date=" + new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19) + "Z")]);
+  const stats = async (query) => (await hackatime("stats?features=languages,projects" + query)).data;
+  const [all, week, days] = await Promise.all([stats(""), stats("&start_date=" + new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19) + "Z"), codingDays(off)]);
   const pick = (list) => list.map((x) => [x.name, x.total_seconds]).filter((x) => x[1] >= 60).sort((a, b) => b[1] - a[1]);
   // The languages add up to more than Hackatime's own total, so "Other" is the sum of the rest, not total minus the top ones.
   const known = pick(all.languages).filter(([n]) => !NOT_LANGUAGES.has(n));
   const rest = [...known.slice(LANGS), ...pick(all.languages).filter(([n]) => n === "Other")].reduce((a, x) => a + x[1], 0);
   const langs = known.slice(0, LANGS);
   if (rest >= 60) langs.push(["Other", rest]);
-  return { total: all.total_seconds, langs, week: week.total_seconds, projects: pick(week.projects) };
+  return { langs, week: week.total_seconds, projects: pick(week.projects), days };
 }
 
 // Hackatime down: keep showing the numbers from the last picture
@@ -157,7 +173,9 @@ function codingLayer(c, top, W, PADX, accent) {
 function render(data, coding) {
   const th = data?.theme || {};
   const bg1 = col(th.bg1, DEF.bg1), bg2 = col(th.bg2, DEF.bg2), accent = col(th.accent, DEF.accent), text = col(th.text, DEF.text);
-  const days = data?.days || {};
+  // Focus and coding share the squares. The timer often runs while coding, so a day counts the longer of the two: adding them up would count that time twice.
+  const focus = data?.days || {}, coded = coding?.days || {}, days = {};
+  for (const d of Object.keys({ ...focus, ...coded })) days[d] = Math.max(focus[d] || 0, coded[d] || 0);
   // "today" where the user is, from the offset the app sent
   const off = Number.isFinite(data?.tzOffset) ? data.tzOffset : 0;
   let today = key(new Date(Date.now() + off * 60000));
@@ -196,7 +214,8 @@ function render(data, coding) {
     cells += `<g style="animation-delay:${(w * 14)}ms">${col}</g>`;
   }
   const code = codingLayer(coding, TOP + 7 * S - G + 26, W, PADX, accent), H = code.bottom + 23;
-  const label = [data && `${fmtH(year)} focused this year`, coding && `${hours(coding.total)} coded, all time`, code.svg && "Languages: " + coding.langs.map(([n, s]) => `${n} ${hours(s)}`).join(", ")].filter(Boolean).join(". ");
+  const what = coding?.days ? "focused or coding this year" : "focused this year";
+  const label = [data && `${fmtH(year)} ${what}`, code.svg && "Languages: " + coding.langs.map(([n, s]) => `${n} ${hours(s)}`).join(", ")].filter(Boolean).join(". ");
   // Moving backgrounds get the same calm gradient as the still themes, in their own colors: the drifting blobs were too busy behind the numbers.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
 ${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quot;", '"').replaceAll("&gt;", ">")}</metadata>` : ""}${gistId ? `<metadata id="gist">${esc(gistId)}</metadata>` : ""}
@@ -220,9 +239,8 @@ ${coding ? `<metadata id="coding">${esc(JSON.stringify(coding)).replaceAll("&quo
 <rect width="${W}" height="${H}" rx="14" fill="url(#glow)"/>
 <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="13.5" fill="none" stroke="${text}" stroke-opacity=".08"/>
 ${data
-    ? `<text x="${PADX}" y="33" class="t">${fmtH(year)}<tspan class="d" dx="7">focused this year</tspan></text>`
+    ? `<text x="${PADX}" y="33" class="t">${fmtH(year)}<tspan class="d" dx="7">${what}</tspan></text>`
     : `<text x="${PADX}" y="33" class="d">Turn on GitHub sync in the timer's settings</text>`}
-${coding ? `<text x="${W - PADX}" y="33" class="t" text-anchor="end">${hours(coding.total)}<tspan class="d" dx="7">coded, all time</tspan></text>` : ""}
 ${months}
 <g class="cells">${cells.replaceAll('fill="var(--e)"', `fill="${text}" class="e"`)}</g>
 ${code.svg}
@@ -231,6 +249,6 @@ ${code.svg}
 }
 
 const data = await load().catch((e) => { console.error(e.message); process.exit(1); });
-const coding = await loadCoding().catch((e) => { console.error(e.message); return lastCoding(); });
+const coding = await loadCoding(Number.isFinite(data?.tzOffset) ? data.tzOffset : 0).catch((e) => { console.error(e.message); return lastCoding(); });
 writeFileSync(OUT, render(data, coding));
 console.log(data ? `Wrote ${OUT} (${Object.keys(data.days || {}).length} days, saved by the timer ${data.updated || "?"})` : `No gist yet, wrote placeholder ${OUT}`);
